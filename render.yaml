@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: ditsar-dashboard
+    runtime: python
+    plan: free
+    buildCommand: "bash build.sh"
+    startCommand: "gunicorn config.wsgi:application"
+
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+
+      - key: SECRET_KEY
+        generateValue: true
+
+      - key: DEBUG
+        value: "False"
+
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com"
+
+      - key: SYNC_TOKEN
+        generateValue: true

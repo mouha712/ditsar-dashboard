@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="60">
+<title>Tableau de bord | DITSAR</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172033;font-family:Arial,sans-serif}
+header{background:#fff;border-bottom:1px solid #e5e9f0;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:15px}
+.brand{font-weight:800;letter-spacing:1px;color:#173b70}.subtitle{font-size:12px;color:#748094;margin-top:4px}
+main{max-width:1100px;margin:34px auto;padding:0 20px}
+h1{font-size:26px;margin:0 0 6px}.intro{color:#687386;margin:0 0 26px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:#fff;border:1px solid #e8ebf1;border-radius:14px;padding:23px;box-shadow:0 4px 14px #15213a08}
+.label{font-size:13px;color:#687386}.number{font-size:35px;font-weight:750;margin-top:10px}
+.total{border-top:4px solid #245b9a}.valid{border-top:4px solid #15966b}.pending{border-top:4px solid #d99a24}
+.section{margin-top:30px;background:#fff;border:1px solid #e8ebf1;border-radius:14px;padding:22px}
+h2{font-size:18px;margin:0 0 18px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:13px 10px;border-bottom:1px solid #edf0f4}
+th{font-size:12px;color:#687386;text-transform:uppercase}td{font-size:14px}
+.updated{font-size:12px;color:#7b8494;margin-top:16px}
+.logout button{border:1px solid #d9deea;background:white;border-radius:8px;padding:9px 13px;cursor:pointer}
+.empty{color:#687386;padding:12px 0}
+@media(max-width:650px){.cards{grid-template-columns:1fr}header{padding:15px 4%}main{margin:24px auto}.number{font-size:30px}.section{overflow-x:auto}}
+</style>
+</head>
+<body>
+<header>
+  <div><div class="brand">DITSAR INTELLIGENCE</div><div class="subtitle">TABLEAU DE BORD DU DIRECTEUR</div></div>
+  <form class="logout" method="post" action="{% url 'deconnexion' %}">
+    {% csrf_token %}<button type="submit">Déconnexion</button>
+  </form>
+</header>
+<main>
+  <h1>Vue générale</h1>
+  <p class="intro">Bienvenue {{ request.user.get_username }}. Voici les statistiques de l'application locale.</p>
+  <div class="cards">
+    <div class="card total"><div class="label">Nombre total de documents</div><div class="number">{{ stats.total_documents|default:0 }}</div></div>
+    <div class="card valid"><div class="label">Documents validés</div><div class="number">{{ stats.documents_valides|default:0 }}</div></div>
+    <div class="card pending"><div class="label">Documents en attente</div><div class="number">{{ stats.documents_en_attente|default:0 }}</div></div>
+  </div>
+  <section class="section">
+    <h2>Activité par employé</h2>
+    {% if employes %}
+    <table>
+      <thead><tr><th>Employé</th><th>Documents importés</th><th>Documents validés</th></tr></thead>
+      <tbody>
+      {% for employe in employes %}
+        <tr><td>{{ employe.username }}</td><td>{{ employe.documents_importes }}</td><td>{{ employe.documents_valides }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="empty">Aucune statistique employé reçue pour le moment.</p>
+    {% endif %}
+    <p class="updated">
+      {% if derniere_mise_a_jour %}
+        Dernière synchronisation : {{ derniere_mise_a_jour|date:"d/m/Y à H:i" }}
+      {% else %}
+        En attente de la première synchronisation depuis le serveur local.
+      {% endif %}
+      · Actualisation automatique toutes les 60 secondes.
+    </p>
+  </section>
+</main>
+</body>
+</html>
