@@ -1,4 +1,4 @@
-<!doctype html>
+<!-- <!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -63,6 +63,235 @@ th{font-size:12px;color:#687386;text-transform:uppercase}td{font-size:14px}
       · Actualisation automatique toutes les 60 secondes.
     </p>
   </section>
+</main>
+</body>
+</html> -->
+
+
+
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="60">
+<title>Tableau de bord | DITSAR</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6fa;color:#172033;font-family:Arial,sans-serif}
+header{background:#fff;border-bottom:1px solid #e5e9f0;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:15px}
+.brand{font-weight:800;letter-spacing:1px;color:#173b70}
+.subtitle{font-size:12px;color:#748094;margin-top:4px}
+main{max-width:1200px;margin:34px auto;padding:0 20px}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:19px;margin:0 0 20px}
+h3{font-size:16px;margin:0 0 16px}
+.intro{color:#687386;margin:0 0 26px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card,.section{background:#fff;border:1px solid #e8ebf1;border-radius:14px;padding:23px;box-shadow:0 4px 14px #15213a08}
+.label{font-size:13px;color:#687386}
+.number{font-size:35px;font-weight:750;margin-top:10px}
+.total{border-top:4px solid #245b9a}
+.valid{border-top:4px solid #15966b}
+.pending{border-top:4px solid #d99a24}
+.section{margin-top:25px}
+.chart-row{display:grid;grid-template-columns:75px 1fr 55px;align-items:center;gap:12px;margin:15px 0}
+.chart-label{font-size:13px;color:#687386}
+.bar-bg{height:13px;background:#edf1f6;border-radius:20px;overflow:hidden}
+.bar{height:100%;background:#245b9a;border-radius:20px;min-width:2px}
+.chart-value{text-align:right;font-size:13px;font-weight:bold}
+.legend{display:flex;gap:18px;margin-bottom:18px;font-size:12px;color:#687386}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.blue{background:#245b9a}.green{background:#15966b}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:13px 10px;border-bottom:1px solid #edf0f4}
+th{font-size:12px;color:#687386;text-transform:uppercase}
+td{font-size:14px}
+.updated{font-size:12px;color:#7b8494;margin-top:18px}
+.logout button{border:1px solid #d9deea;background:white;border-radius:8px;padding:9px 13px;cursor:pointer}
+.empty{color:#687386;padding:12px 0}
+.grid-two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:750px){
+.cards{grid-template-columns:1fr}
+.grid-two{grid-template-columns:1fr}
+header{padding:15px 4%}
+main{margin:24px auto}
+.number{font-size:30px}
+.section{overflow-x:auto}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div>
+    <div class="brand">DITSAR INTELLIGENCE</div>
+    <div class="subtitle">TABLEAU DE BORD DU DIRECTEUR</div>
+  </div>
+
+  <form class="logout" method="post" action="{% url 'deconnexion' %}">
+    {% csrf_token %}
+    <button type="submit">Déconnexion</button>
+  </form>
+</header>
+
+<main>
+
+  <h1>Vue générale</h1>
+  <p class="intro">
+    Bienvenue {{ request.user.get_username }}.
+    Voici les statistiques de l'application locale.
+  </p>
+
+  <div class="cards">
+    <div class="card total">
+      <div class="label">Nombre total de documents</div>
+      <div class="number">{{ stats.total_documents|default:0 }}</div>
+    </div>
+
+    <div class="card valid">
+      <div class="label">Documents validés</div>
+      <div class="number">{{ stats.documents_valides|default:0 }}</div>
+    </div>
+
+    <div class="card pending">
+      <div class="label">Documents en attente</div>
+      <div class="number">{{ stats.documents_en_attente|default:0 }}</div>
+    </div>
+  </div>
+
+
+  <section class="section">
+    <h2>Activité journalière</h2>
+    <p class="intro">Documents importés au cours des 7 derniers jours.</p>
+
+    <div class="legend">
+      <span><i class="dot blue"></i>Importés</span>
+      <span><i class="dot green"></i>Validés</span>
+    </div>
+
+    {% for ligne in jours %}
+      <div class="chart-row">
+        <div class="chart-label">{{ ligne.label }}</div>
+        <div class="bar-bg">
+          <div class="bar" style="width:{{ ligne.largeur }}%"></div>
+        </div>
+        <div class="chart-value">{{ ligne.imports }}</div>
+      </div>
+    {% empty %}
+      <p class="empty">Aucune donnée journalière.</p>
+    {% endfor %}
+  </section>
+
+
+  <div class="grid-two">
+
+    <section class="section">
+      <h2>Activité hebdomadaire</h2>
+      <p class="intro">Documents importés par semaine.</p>
+
+      {% for ligne in semaines %}
+        <div class="chart-row">
+          <div class="chart-label">{{ ligne.label }}</div>
+          <div class="bar-bg">
+            <div class="bar" style="width:{{ ligne.largeur }}%"></div>
+          </div>
+          <div class="chart-value">{{ ligne.imports }}</div>
+        </div>
+      {% empty %}
+        <p class="empty">Aucune donnée hebdomadaire.</p>
+      {% endfor %}
+    </section>
+
+
+    <section class="section">
+      <h2>Activité mensuelle</h2>
+      <p class="intro">Documents importés par mois.</p>
+
+      {% for ligne in mois %}
+        <div class="chart-row">
+          <div class="chart-label">{{ ligne.label }}</div>
+          <div class="bar-bg">
+            <div class="bar" style="width:{{ ligne.largeur }}%"></div>
+          </div>
+          <div class="chart-value">{{ ligne.imports }}</div>
+        </div>
+      {% empty %}
+        <p class="empty">Aucune donnée mensuelle.</p>
+      {% endfor %}
+    </section>
+
+  </div>
+
+
+  <section class="section">
+    <h2>Activité totale par employé</h2>
+
+    {% if employes %}
+      <table>
+        <thead>
+          <tr>
+            <th>Employé</th>
+            <th>Documents importés</th>
+            <th>Documents validés</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for employe in employes %}
+            <tr>
+              <td>{{ employe.username }}</td>
+              <td>{{ employe.documents_importes }}</td>
+              <td>{{ employe.documents_valides }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty">Aucune statistique employé reçue.</p>
+    {% endif %}
+  </section>
+
+
+  <section class="section">
+    <h2>Activité des employés aujourd'hui</h2>
+
+    {% if employes_jour %}
+      <table>
+        <thead>
+          <tr>
+            <th>Employé</th>
+            <th>Documents importés</th>
+            <th>Documents validés</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for employe in employes_jour %}
+            <tr>
+              <td>{{ employe.username }}</td>
+              <td>{{ employe.documents_importes }}</td>
+              <td>{{ employe.documents_valides }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty">Aucune activité employé enregistrée aujourd'hui.</p>
+    {% endif %}
+  </section>
+
+
+  <p class="updated">
+    {% if derniere_mise_a_jour %}
+      Dernière synchronisation :
+      {{ derniere_mise_a_jour|date:"d/m/Y à H:i" }}
+    {% else %}
+      En attente de synchronisation.
+    {% endif %}
+    · Actualisation automatique toutes les 60 secondes.
+  </p>
+
 </main>
 </body>
 </html>
