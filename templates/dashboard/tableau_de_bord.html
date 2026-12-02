@@ -275,12 +275,79 @@ main{margin:24px auto}
             </tr>
           {% endfor %}
         </tbody>
-      </table>
+      </table> 
     {% else %}
       <p class="empty">Aucune activité employé enregistrée aujourd'hui.</p>
     {% endif %}
   </section>
 
+  <section class="section">
+    <h2>Historique des connexions</h2>
+
+    <p class="intro">
+        Heures de connexion et de déconnexion des employés.
+    </p>
+
+    {% if sessions %}
+    <table>
+        <thead>
+            <tr>
+                <th>Employé</th>
+                <th>Date</th>
+                <th>Connexion</th>
+                <th>Déconnexion</th>
+                <th>Durée</th>
+                <th>Statut</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for session in sessions %}
+            <tr>
+                <td>{{ session.username }}</td>
+
+                <td>
+                    {{ session.heure_connexion|date:"d/m/Y" }}
+                </td>
+
+                <td>
+                    {{ session.heure_connexion|date:"H:i:s" }}
+                </td>
+
+                <td>
+                    {% if session.heure_deconnexion %}
+                        {{ session.heure_deconnexion|date:"H:i:s" }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
+
+                <td>
+                    {{ session.duree }}
+                </td>
+
+                <td>
+                    {% if session.est_connecte %}
+                        <span style="color:#15966b;font-weight:bold">
+                            Connecté
+                        </span>
+                    {% else %}
+                        <span style="color:#687386">
+                            Déconnecté
+                        </span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% else %}
+        <p class="empty">
+            Aucun historique de connexion reçu.
+        </p>
+    {% endif %}
+</section>
 
   <p class="updated">
     {% if derniere_mise_a_jour %}

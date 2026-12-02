@@ -28,7 +28,7 @@
 #     def __str__(self):
 #         return self.username
 
-
+from django.utils import timezone
 
 from django.db import models
 
@@ -92,3 +92,37 @@ class StatistiqueEmployeJournaliere(models.Model):
 
     def __str__(self):
         return f"{self.username} - {self.date}"
+
+
+class SessionEmploye(models.Model):
+
+    identifiant_source = models.CharField(
+        max_length=100,
+        unique=True
+    )
+
+    username = models.CharField(max_length=150)
+
+    heure_connexion = models.DateTimeField()
+
+    heure_deconnexion = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    class Meta:
+        ordering = ["-heure_connexion"]
+        verbose_name = "Session employé"
+        verbose_name_plural = "Sessions employés"
+
+    def __str__(self):
+        return f"{self.username} - {self.heure_connexion}"
+
+    @property
+    def est_connecte(self):
+        return self.heure_deconnexion is None
+
+    @property
+    def duree(self):
+        fin = self.heure_deconnexion or timezone.now()
+        return fin - self.heure_connexion

@@ -81,11 +81,8 @@
 #     return JsonResponse({"ok": True, "message": "Statistiques synchronisées."})
 
 
-
 import json
 import secrets
-import calendar
-
 from datetime import date, timedelta
 
 from django.conf import settings
@@ -94,6 +91,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -102,6 +100,7 @@ from .models import (
     StatistiqueEmploye,
     StatistiqueJournaliere,
     StatistiqueEmployeJournaliere,
+    SessionEmploye,
 )
 
 
@@ -110,15 +109,20 @@ def tableau_de_bord(request):
 
     stats = StatistiquesGenerales.objects.first()
     employes = StatistiqueEmploye.objects.all()
+    sessions = SessionEmploye.objects.all()[:100]
 
     aujourd_hui = timezone.localdate()
     debut_semaine = aujourd_hui - timedelta(days=aujourd_hui.weekday())
 
     # Historique des 12 derniers mois
-    debut_mois = (aujourd_hui.replace(day=1) -
-                  timedelta(days=1)).replace(day=1)
+    debut_mois = (
+        aujourd_hui.replace(day=1) - timedelta(days=1)
+    ).replace(day=1)
+
     for _ in range(10):
-        debut_mois = (debut_mois - timedelta(days=1)).replace(day=1)
+        debut_mois = (
+            debut_mois - timedelta(days=1)
+        ).replace(day=1)
 
     historique = StatistiqueJournaliere.objects.filter(
         date__gte=debut_mois,
@@ -146,10 +150,8 @@ def tableau_de_bord(request):
     # 8 dernières semaines
     semaines = []
 
-    lundi_cette_semaine = debut_semaine
-
     for i in range(7, -1, -1):
-        debut = lundi_cette_semaine - timedelta(weeks=i)
+        debut = debut_semaine - timedelta(weeks=i)
         fin = debut + timedelta(days=6)
 
         lignes = [
@@ -165,7 +167,6 @@ def tableau_de_bord(request):
 
     # 12 derniers mois
     mois = []
-
     premier_mois = aujourd_hui.replace(day=1)
 
     for i in range(11, -1, -1):
@@ -194,7 +195,7 @@ def tableau_de_bord(request):
             "valides": sum(x.documents_valides for x in lignes),
         })
 
-    # Largeur des barres des graphiques
+    # Largeur des graphiques
     for groupe in [jours, semaines, mois]:
         maximum = max(
             [x["imports"] for x in groupe] or [0]
@@ -218,6 +219,7 @@ def tableau_de_bord(request):
         "jours": jours,
         "semaines": semaines,
         "mois": mois,
+        "sessions": sessions,
         "derniere_mise_a_jour": (
             stats.mis_a_jour_le if stats else None
         ),
@@ -250,13 +252,16 @@ def api_synchroniser(request):
             status=403
         )
 
+    # Vérification des données reçues
     try:
         data = json.loads(request.body.decode("utf-8"))
 
         total = int(data["total_documents"])
         valides = int(data["documents_valides"])
         attente = int(data["documents_en_attente"])
+
         employes = data.get("employes", [])
+        sessions = data.get("sessions", [])
 
         if min(total, valides, attente) < 0:
             raise ValueError("Totaux négatifs.")
@@ -266,6 +271,9 @@ def api_synchroniser(request):
 
         if not isinstance(employes, list):
             raise ValueError("Liste des employés invalide.")
+
+        if not isinstance(sessions, list):
+            raise ValueError("Liste des sessions invalide.")
 
         lignes = []
 
@@ -283,6 +291,48 @@ def api_synchroniser(request):
                 "documents_valides": valides_employe,
             })
 
+        # Vérification de l'historique des connexions
+        sessions_a_synchroniser = []
+
+        for item in sessions:
+            identifiant = str(
+                item["identifiant_source"]
+            ).strip()
+
+            username = str(
+                item["username"]
+            ).strip()[:150]
+
+            connexion = parse_datetime(
+                item["heure_connexion"]
+            )
+
+            deconnexion_brute = item.get("heure_deconnexion")
+
+            deconnexion = (
+                parse_datetime(deconnexion_brute)
+                if deconnexion_brute
+                else None
+            )
+
+            if (
+                not identifiant
+                or not username
+                or not connexion
+                or (
+                    deconnexion_brute
+                    and not deconnexion
+                )
+            ):
+                raise ValueError("Session employé invalide.")
+
+            sessions_a_synchroniser.append({
+                "identifiant_source": identifiant,
+                "username": username,
+                "heure_connexion": connexion,
+                "heure_deconnexion": deconnexion,
+            })
+
     except (
         ValueError,
         TypeError,
@@ -297,6 +347,7 @@ def api_synchroniser(request):
 
     aujourd_hui = timezone.localdate()
 
+    # Enregistrement des statistiques et des sessions
     with transaction.atomic():
 
         ancienne_stat = StatistiquesGenerales.objects.filter(
@@ -311,11 +362,10 @@ def api_synchroniser(request):
             ancienne_stat.documents_valides if ancienne_stat else valides
         )
 
-        # Calcul des nouveaux documents depuis la dernière synchronisation
         nouveaux_importes = max(0, total - ancien_total)
         nouvelles_validations = max(0, valides - anciennes_valides)
 
-        # Enregistrer les statistiques générales
+        # Statistiques générales
         StatistiquesGenerales.objects.update_or_create(
             pk=1,
             defaults={
@@ -326,7 +376,7 @@ def api_synchroniser(request):
             },
         )
 
-        # Enregistrer l'activité du jour
+        # Activité journalière
         journee, _ = StatistiqueJournaliere.objects.get_or_create(
             date=aujourd_hui
         )
@@ -341,7 +391,6 @@ def api_synchroniser(request):
             for e in StatistiqueEmploye.objects.all()
         }
 
-        # Remplacer les statistiques cumulées des employés
         StatistiqueEmploye.objects.all().delete()
 
         nouvelles_lignes = []
@@ -388,6 +437,18 @@ def api_synchroniser(request):
                 ligne.save()
 
         StatistiqueEmploye.objects.bulk_create(nouvelles_lignes)
+
+        # Synchronisation des sessions sans effacer l'historique
+        for session in sessions_a_synchroniser:
+
+            SessionEmploye.objects.update_or_create(
+                identifiant_source=session["identifiant_source"],
+                defaults={
+                    "username": session["username"],
+                    "heure_connexion": session["heure_connexion"],
+                    "heure_deconnexion": session["heure_deconnexion"],
+                }
+            )
 
     return JsonResponse({
         "ok": True,
